@@ -1,23 +1,23 @@
 <?php
 
-# verify that user is logged in
+// verify that user is logged in
 $User->check_user_session();
 
 // module check
-if($User->settings->enableVaults==0) {
-    $Result->show("danger", _("Module disabled"), false);
+if ($User->settings->enableVaults == 0) {
+    $Result->die('danger', _('Module disabled'));
 }
+
 // perm check
-elseif ($User->get_module_permissions ("vaults")==User::ACCESS_NONE) {
-    $Result->show("danger", _("You do not have permissions to access this module"), false);
+if ($User->get_module_permissions('vaults') == User::ACCESS_NONE) {
+    $Result->die('danger', _('You do not have permissions to access this module'));
 }
+
+// all vaults
+if (! isset($GET->subnetId)) {
+    include __DIR__.'/all-vaults.php';
+}
+// vault
 else {
-	// all vaults
-	if(!isset($GET->subnetId)) {
-		include('all-vaults.php');
-	}
-	// vault
-	else {
-		include('vault/index.php');
-	}
+    include __DIR__.'/vault/index.php';
 }

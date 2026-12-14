@@ -1,3 +1,49 @@
+== 2.0.0
+
+    Bugfixes:
+    ----------------------------
+    + PHP8 compatibility fixes;
+    + BASE not read from config.php;
+    + logo.php upload fixes;
+    + Label colours overwritten by dark theme CSS (#3950);
+    + fping scan result validation and thread wait handling;
+    + Rack dropdown rows stripped when loaded via AJAX (#4701);
+    + Enable column sorting on bootstrap tables;
+    + Empty error alert when adding IP address (#4708);
+    + Missing username in user notification emails on account edit (#4709);
+    + API fatals on empty-subnet address lookup (#4711);
+    + API returns 404 instead of 400 for missing subnet, VRF, tools objects and NAT records (#4706);
+    + API PATCH on a nonexistent device reported success;
+
+    Enhancements, changes:
+    ----------------------------
+    + Minimum PHP version raised to 8.3.0;
+    + Vendored jQuery updated to 3.8.0 and Leaflet to 1.9.4;
+    + Add vendormacs.json update script to functions/scripts;
+    + Active Directory authentication SSL/TLS and port validation;
+
+    Security Fixes:
+    ----------------------------
+    + Prevent re-use of CAPTCHA codes;
+    + HTTP authentication fixes;
+    + Multiple XSS fixes;
+    + Tools modules (customers, locations, NAT) no longer disclose subnets and addresses from sections the user has no access to;
+    + Locations list no longer counts objects from sections the user has no access to;
+    + NAT: mapping and unmapping objects requires section permissions, mapping also requires a valid CSRF token;
+    + Firewall zones: networks in sections the user has no access to are neither listed nor bound;
+    + Master subnet dropdown only offers sections the user has access to;
+    + Firewall zones & NAT: missing CSRF checks;
+    + Add CSRF guards to admin/AJAX endpoints, escape imported values at render time;
+    + Require CSRF tokens on unguarded admin and AJAX endpoints;
+    + User account notification email no longer contains the account password;
+    + Search no longer discloses subnets and addresses the user has no access to;
+    + Missing is_admin gates and CSRF checks in export paths;
+    + HTML escape prints derived from JSON and markdown columns;
+    + Cross vault modification and deletion;
+    + Promote Result warnings to fatals in module/permission guards;
+    + AI assisted audit of app/admin and app/tools;
+    + Update composer dependencies - fixes 8 PHPMailer advisories;
+
 == 1.9.0
 
     Bugfixes:
@@ -6,6 +52,7 @@
     + Rack SVG image errors (#4595);
     + Rack dropdown fails to populate while editing a device (#4602);
     + Dynamic authentication API endpoints returns 409 (#4640);
+    + Passkey enrolment issues;
 
     Enhancements, changes:
     ----------------------------
@@ -15,6 +62,7 @@
     + Removed git submodules, full migration to composer (see UPDATE.md);
     + Removed support for mcrypt;
     + Open MySQL connections with Pdo\Mysql::ATTR_MULTI_STATEMENTS=false;
+    + 2FA and passkey improvements;
 
     Security Fixes:
     ----------------------------
@@ -31,7 +79,15 @@
     + Subnet permissions can be rewritten by any authenticated user;
     + Cross subnet and ping insecure direct object references;
     + 2FA activation, bypass CSRF checks;
-    + Insecure direct object references;
+    + Insecure direct object references (x2);
+    + Reflected Cross-Site Scripting (XSS) in /upgrade/index.php;
+    + Reflected Cross-Site Scripting (XSS) in show-rack-popup.php;
+    + Favourites, missing permission and CSRF checks;
+    + Passkey enrolment can bypass TOTP;
+
+    Translations:
+    ----------------------------
+    + Updated Ukrainian translation (#4669);
 
 == 1.8.0
 

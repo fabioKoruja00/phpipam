@@ -15,9 +15,6 @@ final class Session_DB implements SessionHandlerInterface
      */
     private $Result;
 
-    /**
-     * @return void
-     */
     public function __construct(Database_PDO $database)
     {
         $this->Database = $database;
@@ -39,8 +36,8 @@ final class Session_DB implements SessionHandlerInterface
     {
         try {
             $this->Database->connect();
-        } catch (PDOException $e) {
-            $this->Result->show('danger', $e->getMessage(), false);
+        } catch (PDOException $pdoException) {
+            $this->Result->warn('danger', $pdoException->getMessage());
 
             return false;
         }
@@ -62,7 +59,7 @@ final class Session_DB implements SessionHandlerInterface
      * @param  string  $id
      * @return string|false
      */
-    #[\ReturnTypeWillChange]
+    #[ReturnTypeWillChange]
     public function read($id)
     {
         // check database for cookie
@@ -70,16 +67,34 @@ final class Session_DB implements SessionHandlerInterface
             // Note: Database->getObject() does not support non-numeric id's. Use findObject().
             $session = $this->Database->findObject('php_sessions', 'id', $id);
 
-            if (is_object($session) && strlen($session->data) > 0) {
+            if (is_object($session) && (string) $session->data !== '') {
                 return (string) $session->data;
             }
-        } catch (PDOException $e) {
-            $this->Result->show('danger', $e->getMessage(), false);
+        } catch (PDOException $pdoException) {
+            $this->Result->warn('danger', $pdoException->getMessage());
 
             return false;
         }
 
         return '';
+    }
+
+    /**
+     * create_sid
+     */
+    public function create_sid(): string
+    {
+        return session_create_id();
+    }
+
+    /**
+     * validateId
+     *
+     * @param  string  $sid
+     */
+    public function validateId($sid): bool
+    {
+        return true;
     }
 
     /**
@@ -100,8 +115,8 @@ final class Session_DB implements SessionHandlerInterface
 
         try {
             $this->Database->insertObject('php_sessions', $values, false, true, false);
-        } catch (PDOException $e) {
-            $this->Result->show('danger', $e->getMessage(), false);
+        } catch (PDOException $pdoException) {
+            $this->Result->warn('danger', $pdoException->getMessage());
 
             return false;
         }
@@ -118,8 +133,8 @@ final class Session_DB implements SessionHandlerInterface
     {
         try {
             $this->Database->deleteObject('php_sessions', $id);
-        } catch (PDOException $e) {
-            $this->Result->show('danger', $e->getMessage(), false);
+        } catch (PDOException $pdoException) {
+            $this->Result->warn('danger', $pdoException->getMessage());
 
             return false;
         }
@@ -133,13 +148,13 @@ final class Session_DB implements SessionHandlerInterface
      * @param  int  $max
      * @return int|false
      */
-    #[\ReturnTypeWillChange]
+    #[ReturnTypeWillChange]
     public function gc($max)
     {
         $rowCount = 0;
         try {
             $this->Database->runQuery('DELETE FROM php_sessions WHERE `access` < ?', [time() - $max], $rowCount);
-        } catch (PDOException $e) {
+        } catch (PDOException $pdoException) {
             return false;
         }
 

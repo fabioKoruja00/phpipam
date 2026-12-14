@@ -1,112 +1,120 @@
 <?php
+
 /**
- *	firewall zone zones-result.php
- *	verify and update zone informations
+ *  firewall zone zones-result.php
+ *  verify and update zone informations
  *****************************************/
 
-# functions
-require_once  __DIR__ . '/../../../../functions/functions.php';
+// functions
+require_once __DIR__.'/../../../../functions/functions.php';
 
-# initialize classes
+// initialize classes
 $Database = new Database_PDO;
-$User 	  = new User ($Database);
-$Admin 	  = new Admin ($Database);
-$Result   = new Result ();
-$Zones 	  = new FirewallZones($Database);
+$User = new User($Database);
+$Admin = new Admin($Database);
+$Result = new Result;
+$Zones = new FirewallZones($Database);
 
-# validate session parameters
+// validate session parameters
 $User->check_user_session();
-# perm check popup
-if ($POST->action == "edit") {
-	$User->check_module_permissions("fwzones", User::ACCESS_RW, true, true);
+// perm check popup
+if ($POST->action == 'edit') {
+    $User->check_module_permissions('fwzones', User::ACCESS_RW, true, true);
 } else {
-	$User->check_module_permissions("fwzones", User::ACCESS_RWA, true, true);
+    $User->check_module_permissions('fwzones', User::ACCESS_RWA, true, true);
 }
 
-# fetch module settings
-$firewallZoneSettings = db_json_decode($User->settings->firewallZoneSettings,true);
-
-# validations
-# validate the action type
-if($POST->action != 'add' && $POST->action != 'delete' && $POST->action != 'edit'){
-	$Result->show("danger", _("Invalid action."), true);
+// validate csrf cookie
+if ($User->Crypto->csrf_validate($POST->csrf_cookie) === false) {
+    $Result->die('danger', _('Invalid CSRF cookie'));
 }
 
-# check the zone name. valid values are alphanumeric characters and special characters like ".-_ "
-if($POST->zone && !preg_match('/^[0-9a-z.\-_ ]+$/i',(string) $POST->zone)) {
-	$Result->show("danger", _("Invalid zone name value."), true);
+// fetch module settings
+$firewallZoneSettings = db_json_decode($User->settings->firewallZoneSettings, true);
+
+// validations
+// validate the action type
+if (! in_array($POST->action, ['add', 'delete', 'edit'])) {
+    $Result->die('danger', _('Invalid action.'));
 }
 
-if($firewallZoneSettings['zoneGenerator']=="2")
-if(is_blank($POST->zone) || strlen((string) $POST->zone)>$firewallZoneSettings['zoneLength']) {
-	$Result->show("danger", _("Invalid zone name length."), true);
+// check the zone name. valid values are alphanumeric characters and special characters like ".-_ "
+if ($POST->zone && ! preg_match('/^[0-9a-z.\-_ ]+$/i', (string) $POST->zone)) {
+    $Result->die('danger', _('Invalid zone name value.'));
 }
 
-# check the zone indicator ID. valid values are 0 or 1.
-if($POST->indicator && !preg_match('/^[0-1]$/i',(string) $POST->indicator)) {
-	$Result->show("danger", _("Invalid indicator ID."), true);
+if ($firewallZoneSettings['zoneGenerator'] == '2') {
+    if (is_blank($POST->zone) || strlen((string) $POST->zone) > $firewallZoneSettings['zoneLength']) {
+        $Result->die('danger', _('Invalid zone name length.'));
+    }
 }
 
-# check the generator value. valid value: integer
-if($POST->generator && !preg_match('/^[0-9]+$/i',(string) $POST->generator)) {
-	$Result->show("danger", _("Invalid generator ID."), true);
+// check the zone indicator ID. valid values are 0 or 1.
+if ($POST->indicator && ! preg_match('/^[0-1]$/i', (string) $POST->indicator)) {
+    $Result->die('danger', _('Invalid indicator ID.'));
 }
 
-# check the padding value. valid value: on or off
-if($POST->padding && !preg_match('/^(on|off)$/i',(string) $POST->padding)) {
-	$Result->show("danger", _("Invalid padding setting."), true);
+// check the generator value. valid value: integer
+if ($POST->generator && ! preg_match('/^[0-9]+$/i', (string) $POST->generator)) {
+    $Result->die('danger', _('Invalid generator ID.'));
 }
 
-# transform the padding checkbox values into 1 or 0
-if($POST->generator != 2) {
-	if($POST->padding) {
-		$padding = 1;
-	} else {
-		$padding = 0;
-	}
+// check the padding value. valid value: on or off
+if ($POST->padding && ! preg_match('/^(on|off)$/i', (string) $POST->padding)) {
+    $Result->die('danger', _('Invalid padding setting.'));
 }
 
-# transform description to valid value
+// transform the padding checkbox values into 1 or 0
+if ($POST->generator != 2) {
+    if ($POST->padding) {
+        $padding = 1;
+    } else {
+        $padding = 0;
+    }
+}
+
+// transform description to valid value
 $description = trim(htmlspecialchars((string) $POST->description));
 
-# generate a unique zone name if the generator is set to decimal or hex
-if (!$POST->zone && $POST->action == 'add')  {
-	if(!$zone=$Zones->generate_zone_name()){
-		$Result->show("danger",  _("Cannot generate zone name"), true);
-	}
+// generate a unique zone name if the generator is set to decimal or hex
+if (! $POST->zone && $POST->action == 'add') {
+    if (! $zone = $Zones->generate_zone_name()) {
+        $Result->die('danger', _('Cannot generate zone name'));
+    }
 } else {
-	$zone = $POST->zone;
+    $zone = $POST->zone;
 }
 
-# validate the zone name if text mode is enabled
-if ($POST->generator == 2 ) {
-	$textSettings =  [ $POST->zone,$POST->id];
-	if(!$zone=$Zones->generate_zone_name($textSettings)){
-		$Result->show("danger",  _("Cannot validate zone name"), true);
-	}
+// validate the zone name if text mode is enabled
+if ($POST->generator == 2) {
+    $textSettings = [$POST->zone, $POST->id];
+    if (! $zone = $Zones->generate_zone_name($textSettings)) {
+        $Result->die('danger', _('Cannot validate zone name'));
+    }
 }
 
-# build the query parameter arrary
-if($POST->generator != 2 && $POST->action == 'edit') {
-	$values = ['id' => $POST->id,
-					'indicator' => $POST->indicator,
-					'padding' => $padding ?? 0,
-					'description' => $description,
-					'network' => $POST->network
-					];
-}
-else {
-	$values = ['id' => $POST->id,
-					'generator' => $POST->generator,
-					'zone' => $zone,
-					'indicator' => $POST->indicator,
-					'padding' => $padding ?? 0,
-					'description' => $description,
-					'network' => $POST->network
-					];
+// build the query parameter arrary
+if ($POST->generator != 2 && $POST->action == 'edit') {
+    $values = ['id' => $POST->id,
+        'indicator' => $POST->indicator,
+        'padding' => $padding ?? 0,
+        'description' => $description,
+        'network' => $POST->network,
+    ];
+} else {
+    $values = ['id' => $POST->id,
+        'generator' => $POST->generator,
+        'zone' => $zone,
+        'indicator' => $POST->indicator,
+        'padding' => $padding ?? 0,
+        'description' => $description,
+        'network' => $POST->network,
+    ];
 }
 
-# update
-if(!$Zones->modify_zone($POST->action,$values))	{ $Result->show("danger",  _("Cannot add zone"), true); }
-else 												{ $Result->show("success", _("Zone modified successfully"), true);  }
-
+// update
+if (! $Zones->modify_zone($POST->action, $values)) {
+    $Result->die('danger', _('Cannot add zone'));
+} else {
+    $Result->die('success', _('Zone modified successfully'));
+}

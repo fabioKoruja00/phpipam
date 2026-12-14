@@ -1,40 +1,63 @@
 <?php
 
 /**
- *	Post-installation submit
+ *  Post-installation submit
  */
 
-# functions
-require_once __DIR__ . '/../../../functions/functions.php';
-
-if (Config::ValueOf('disable_installer')) { print _("Install scripts disabled"); exit(0); }
-
-# objects
-$Database 	= new Database_PDO;
-$Admin 		= new Admin ($Database, false);
-$Install 	= new Install ($Database);
-$User		= new User ($Database);
-$Result		= new Result;
-
-# only permit if Admin user has default pass !!!
-$admin = $Admin->fetch_object ("users","username","Admin");
-if($admin->password!='$6$rounds=3000$JQEE6dL9NpvjeFs4$RK5X3oa28.Uzt/h5VAfdrsvlVe.7HgQUYKMXTJUsud8dmWfPzZQPbRbk8xJn1Kyyt4.dWm4nJIYhAV2mbOZ3g.') {
-	$Result->show("danger", "Not allowed!", true);
+// Manually start session as we do not have $User.
+if (session_status() === PHP_SESSION_NONE) {
+    ini_set('session.cookie_httponly', 1);
+    session_start();
 }
-# update
+
+// functions
+require_once __DIR__.'/../../../functions/functions.php';
+
+if (Config::ValueOf('disable_installer')) {
+    print _('Install scripts disabled');
+    exit(0);
+}
+
+// objects
+$Database = new Database_PDO;
+$Admin = new Admin($Database, false);
+$Install = new Install($Database);
+$Result = new Result;
+$Crypto = new Crypto;
+
+// validate csrf cookie
+if ($Crypto->csrf_validate($POST->csrf_cookie) === false) {
+    $Result->die('danger', _('Invalid CSRF cookie'));
+}
+
+$User = new User($Database);
+
+// only permit if Admin user has default pass !!!
+$admin = $Admin->fetch_object('users', 'username', 'Admin');
+if ($admin->password != '$6$rounds=3000$JQEE6dL9NpvjeFs4$RK5X3oa28.Uzt/h5VAfdrsvlVe.7HgQUYKMXTJUsud8dmWfPzZQPbRbk8xJn1Kyyt4.dWm4nJIYhAV2mbOZ3g.') {
+    $Result->die('danger', 'Not allowed!');
+}
+// update
 else {
-	# check lengths
-	if(strlen((string) $POST->password1)<8)				{ $Result->show("danger", _("Password must be at least 8 characters long!"), true); }
-	if(strlen((string) $POST->password2)<8)				{ $Result->show("danger", _("Password must be at least 8 characters long!"), true); }
+    // check lengths
+    if (strlen((string) $POST->password1) < 8) {
+        $Result->die('danger', _('Password must be at least 8 characters long!'));
+    }
 
-	# check password match
-	if($POST->password1!=$POST->password2)	{ $Result->show("danger", _("Passwords do not match"), true); }
+    if (strlen((string) $POST->password2) < 8) {
+        $Result->die('danger', _('Password must be at least 8 characters long!'));
+    }
 
-	# Crypt password
-	$POST->password1 = $User->crypt_user_pass ($POST->password1);
+    // check password match
+    if ($POST->password1 != $POST->password2) {
+        $Result->die('danger', _('Passwords do not match'));
+    }
 
-	# all good, update password!
-	$Install->postauth_update($POST->password1, $POST->siteTitle, $POST->siteURL);
-	# ok
-	$Result->show("success", _("Settings updated, installation complete!") . "<hr><a class='btn btn-sm btn-default' href='" . create_link("login") . "'>" . _("Proceed to login.") . "</a>", false);
+    // Crypt password
+    $POST->password1 = $User->crypt_user_pass($POST->password1);
+
+    // all good, update password!
+    $Install->postauth_update($POST->password1, $POST->siteTitle, $POST->siteURL);
+    // ok
+    $Result->warn('success', _('Settings updated, installation complete!')."<hr><a class='btn btn-sm btn-default' href='".create_link('login')."'>"._('Proceed to login.').'</a>');
 }
